@@ -34,12 +34,20 @@ def main() -> None:
     out_dir = os.environ.get("OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
+    # Write to a sibling temp file first, then rename into place:
+    # the grader only ever sees a complete entry.txt, never a
+    # half-written one if the run is cut short mid-write.
+    tmp_path = os.path.join(out_dir, ".entry.txt.tmp")
+    with open(tmp_path, "w", encoding="utf-8") as f:
         f.write(ENTRY)
+        f.flush()
+        os.fsync(f.fileno())
     # The grader collects outputs as another user, so the file must
     # stay readable by everyone: mode 0644, never the 0600 that a
-    # temp-file helper would leave behind.
-    os.chmod(path, 0o644)
+    # temp-file helper would leave behind. Set it before the rename
+    # so the visible file is never briefly unreadable.
+    os.chmod(tmp_path, 0o644)
+    os.replace(tmp_path, path)
 
 
 if __name__ == "__main__":
